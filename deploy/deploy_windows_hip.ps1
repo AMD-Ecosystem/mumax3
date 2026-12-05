@@ -32,6 +32,8 @@ $VERSION = "3.12+rocm$ROCM_VERSION_STR.amd$AMD_REVISION"
 
 # The final location of executables and libraries ready to be shipped to the user.
 $builddir = "build/mumax${VERSION}_windows"
+# Executables and DLLs go in bin, as in the ROCm root (see .kpack below).
+$exedir = "${builddir}/bin"
 
 # The ROCm SDK ships no MinGW import libraries; make them from the DLLs.
 $implibs = "build/implib_rocm$ROCM_VERSION_STR"
@@ -77,9 +79,9 @@ if (-not $bindir) { $bindir = Join-Path (Invoke-Native go env GOPATH) "bin" }
 
 Remove-Item -ErrorAction Ignore -Recurse ${builddir}
 Remove-Item -ErrorAction Ignore "${builddir}.zip"
-New-Item -ItemType "directory" ${builddir} | Out-Null
+New-Item -ItemType "directory" ${exedir} | Out-Null
 foreach ($exe in "mumax3.exe", "mumax3-convert.exe", "mumax3-server.exe") {
-    Copy-Item "$bindir/$exe" -Destination ${builddir}
+    Copy-Item "$bindir/$exe" -Destination ${exedir}
 }
 Copy-Item ../LICENSE -Destination ${builddir}
 
@@ -92,20 +94,20 @@ function Get-Imports($bin) {
     $dump | Select-String "DLL Name: (.*)" | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
 }
 $queue = New-Object System.Collections.Queue
-$queue.Enqueue((Get-Item "${builddir}/mumax3.exe").FullName)
+$queue.Enqueue((Get-Item "${exedir}/mumax3.exe").FullName)
 foreach ($pattern in "amd_comgr*.dll", "hiprtc-builtins*.dll", "rocfft_rtc_helper.exe") {
     foreach ($f in Get-ChildItem "$ROCM/bin/$pattern") {
-        Copy-Item $f.FullName -Destination ${builddir}
-        $queue.Enqueue((Get-Item "${builddir}/$($f.Name)").FullName)
+        Copy-Item $f.FullName -Destination ${exedir}
+        $queue.Enqueue((Get-Item "${exedir}/$($f.Name)").FullName)
     }
 }
-if (-not (Get-ChildItem "${builddir}/amd_comgr*.dll")) { throw "No amd_comgr DLL in $ROCM/bin" }
+if (-not (Get-ChildItem "${exedir}/amd_comgr*.dll")) { throw "No amd_comgr DLL in $ROCM/bin" }
 while ($queue.Count -gt 0) {
     $bin = $queue.Dequeue()
     foreach ($dll in Get-Imports $bin) {
-        if ((Test-Path "$ROCM/bin/$dll") -and -not (Test-Path "${builddir}/$dll")) {
-            Copy-Item "$ROCM/bin/$dll" -Destination ${builddir}
-            $queue.Enqueue((Get-Item "${builddir}/$dll").FullName)
+        if ((Test-Path "$ROCM/bin/$dll") -and -not (Test-Path "${exedir}/$dll")) {
+            Copy-Item "$ROCM/bin/$dll" -Destination ${exedir}
+            $queue.Enqueue((Get-Item "${exedir}/$dll").FullName)
         }
     }
 }
@@ -113,16 +115,17 @@ while ($queue.Count -gt 0) {
 # Make sure nothing outside the archive is needed: every DLL a bundled file
 # imports is bundled or part of Windows.
 $missing = @()
-foreach ($bin in Get-ChildItem "${builddir}/*" -Include "*.exe", "*.dll") {
+foreach ($bin in Get-ChildItem "${exedir}/*" -Include "*.exe", "*.dll") {
     foreach ($dll in Get-Imports $bin.FullName) {
-        if ((Test-Path "${builddir}/$dll") -or $dll -match "^(api|ext)-ms-" -or
+        if ((Test-Path "${exedir}/$dll") -or $dll -match "^(api|ext)-ms-" -or
             (Test-Path "$env:SystemRoot/System32/$dll")) { continue }
         $missing += "$($bin.Name) -> $dll"
     }
 }
 if ($missing) { throw "DLLs not found:`n$($missing -join "`n")" }
 
-# rocFFT and rocRAND look up their device code in .kpack next to the DLL.
+# rocFFT and rocRAND look up their device code in ../.kpack relative to the DLL
+# (newer ROCm also in .kpack), so it goes beside bin as in the ROCm root.
 New-Item -ItemType "directory" "${builddir}/.kpack" | Out-Null
 foreach ($dir in "$ROCM/.kpack", "$ROCM/../_rocm_sdk_libraries/.kpack") {
     if (Test-Path $dir) {

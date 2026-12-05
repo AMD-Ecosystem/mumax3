@@ -66,12 +66,13 @@ for lib in $( (LD_LIBRARY_PATH=$ROCM/lib ldd $BINDIR/mumax3; ldd $ROCM/lib/$HELP
     bundle $lib
 done
 
-# rocFFT and rocRAND look up their device code in .kpack next to the library.
-mkdir -p $BUILDDIR/$RPATH/.kpack
+# rocFFT and rocRAND look up their device code in ../.kpack relative to the
+# library (newer ROCm also in .kpack), so it goes beside lib/ as in the ROCm root.
+mkdir -p $BUILDDIR/.kpack
 for dir in $ROCM/.kpack $ROCM/../_rocm_sdk_libraries/.kpack; do
-    [ -d $dir ] && cp $dir/fft_lib_*.kpack $dir/rand_lib_*.kpack $BUILDDIR/$RPATH/.kpack/ 2>/dev/null || true
+    [ -d $dir ] && cp $dir/fft_lib_*.kpack $dir/rand_lib_*.kpack $BUILDDIR/.kpack/ 2>/dev/null || true
 done
-ARCHS=$(ls $BUILDDIR/$RPATH/.kpack | sed -n 's/^rand_lib_\(.*\)\.kpack$/\1/p' | tr '\n' ' ')
+ARCHS=$(ls $BUILDDIR/.kpack | sed -n 's/^rand_lib_\(.*\)\.kpack$/\1/p' | tr '\n' ' ')
 [ -n "$ARCHS" ] || { echo "[ERROR] no rocFFT/rocRAND device code found in $ROCM"; exit 1; }
 echo "[INFO] GPU architectures: $ARCHS"
 
