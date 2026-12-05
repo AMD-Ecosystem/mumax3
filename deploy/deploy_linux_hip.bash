@@ -3,7 +3,7 @@
 # Builds the Linux release archive of the HIP (AMD GPU) backend.
 # Optional argument: the ROCm root. Default: the ROCm Python SDK of the active
 # Python environment (rocm-sdk path --root), else /opt/rocm.
-# Example usage: ./deploy_linux_hip.bash /opt/rocm-10.2.0
+# Example usage: ./deploy_linux_hip.bash /opt/rocm
 #                REGENERATE=1 ./deploy_linux_hip.bash
 #
 # The archive bundles the ROCm user-space runtime mumax3 loads, so it needs only
@@ -19,8 +19,12 @@ HIPCC=$ROCM/bin/hipcc
 ROCMVERSION=$(cut -d. -f1,2 "$ROCM/.info/version")
 echo "[INFO] ROCm root: $ROCM (ROCm $ROCMVERSION)"
 
+# Release version: the mumax3 version, the ROCm it bundles and the revision of
+# the AMD port (AMD_REVISION, raised by a fix release).
+VERSION=3.12+rocm${ROCMVERSION}.amd$(cat AMD_REVISION)
+
 # The final location of the mumax3 executables and libs
-MUMAX3UNAME=mumax3.12_linux_rocm${ROCMVERSION}
+MUMAX3UNAME=mumax${VERSION}_linux
 BUILDDIR=./build/${MUMAX3UNAME}
 rm -rf $BUILDDIR
 mkdir -p $BUILDDIR
@@ -67,7 +71,9 @@ mkdir -p $BUILDDIR/$RPATH/.kpack
 for dir in $ROCM/.kpack $ROCM/../_rocm_sdk_libraries/.kpack; do
     [ -d $dir ] && cp $dir/fft_lib_*.kpack $dir/rand_lib_*.kpack $BUILDDIR/$RPATH/.kpack/ 2>/dev/null || true
 done
-echo "[INFO] GPU architectures: $(ls $BUILDDIR/$RPATH/.kpack | sed -n 's/^rand_lib_\(.*\)\.kpack$/\1/p' | tr '\n' ' ')"
+ARCHS=$(ls $BUILDDIR/$RPATH/.kpack | sed -n 's/^rand_lib_\(.*\)\.kpack$/\1/p' | tr '\n' ' ')
+[ -n "$ARCHS" ] || { echo "[ERROR] no rocFFT/rocRAND device code found in $ROCM"; exit 1; }
+echo "[INFO] GPU architectures: $ARCHS"
 
 # Make sure nothing outside the archive is needed
 if LD_LIBRARY_PATH= ldd $BUILDDIR/mumax3 $BUILDDIR/$RPATH/$HELPER | grep "not found"; then

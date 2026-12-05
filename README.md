@@ -122,7 +122,7 @@ Click on the arrows below to expand the installation instructions:<br><sub><sup>
 
 <details><summary><b><i>Build for AMD GPUs</i></b> (ROCm/HIP, instead of CUDA)</summary>
 
-mumax³ also runs on AMD GPUs through an additive, opt-in HIP backend; the CUDA path is unchanged and remains the default. Instead of the NVIDIA driver and CUDA toolkit, install [ROCm](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) (the HIP runtime and headers; ROCm 10.1 or newer, since the committed kernel images are built with ROCm 10.2). ***Go*** and a ***C*** compiler are still required, as above.
+mumax³ also runs on AMD GPUs through an additive, opt-in HIP backend; the CUDA path is unchanged and remains the default. Instead of the NVIDIA driver and CUDA toolkit, install [ROCm](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) (the HIP runtime and headers; the ROCm release that built the committed kernel images or a newer one, as named in the release notes). ***Go*** and a ***C*** compiler are still required, as above.
 
 Once ROCm, Go and C are in place, follow the *Building from source* steps below to clone the repository and initialise the Go module, then build the HIP backend instead of running `make`:
 
@@ -135,6 +135,8 @@ The generated HIP wrappers, with the device code already embedded, are committed
 The cgo flags default to a ROCm install at `/opt/rocm`; for a different prefix, set `CGO_CFLAGS`/`CGO_LDFLAGS` to its `include` and `lib` directories. The HIP backend builds on Windows ROCm as well, provided the process loads a full ROCm runtime (the one providing `amd_comgr`) so the generic image can be finalized.
 
 Validated on gfx90a (CDNA2), gfx1100 (RDNA3) and gfx1201 (RDNA4).
+
+Release archives for AMD GPUs are built with `deploy/deploy_linux_hip.bash` (Linux) and `deploy/deploy_windows_hip.ps1` (Windows). Each archive bundles the ROCm runtime it was built with, together with the license files of the bundled ROCm components, so it needs only the AMD GPU driver. Archives are named `mumax<version>+rocm<X.Y>.amd<rev>_<os>`, where `<X.Y>` is the ROCm version they bundle and `<rev>` is the revision of the AMD port (`deploy/AMD_REVISION`). The release notes give the exact ROCm version and commands used for each archive.
 
 👉 *Check ROCm installation with: `rocminfo` (lists your GPU) and `hipcc --version`.*
 
