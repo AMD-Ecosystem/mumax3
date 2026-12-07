@@ -14,9 +14,11 @@
 #   pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "rocm[libraries,devel,device-all]==<version>"
 #
 # ROCM_EXTRA_LICENSES optionally names a directory with one folder of license
-# texts per bundled library that the ROCm root ships no license file for; each
-# folder is copied into the archive's licenses/ unless the ROCm root already
-# provides one of the same name.
+# texts per bundled library the ROCm root may ship none for. For each folder
+# <name> in it, licenses/<name> in the archive is a copy of the ROCm root's
+# share/doc/<name>, else of its lib/rocm_sysdeps/share/doc/<name>, when one of
+# them exists, and of the folder from ROCM_EXTRA_LICENSES otherwise. A name
+# licenses/ already holds is never overwritten.
 set -e
 
 ROCM=${1:-${ROCM_PATH:-$(rocm-sdk path --root 2>/dev/null || echo /opt/rocm)}}
@@ -97,9 +99,14 @@ if [ -n "$ROCM_EXTRA_LICENSES" ]; then
     [ -d "$ROCM_EXTRA_LICENSES" ] || { echo "[ERROR] ROCM_EXTRA_LICENSES: $ROCM_EXTRA_LICENSES is not a directory"; exit 1; }
     for dir in "$ROCM_EXTRA_LICENSES"/*/; do
         c=$(basename "$dir")
-        if [ -d "$dir" ] && [ ! -e $BUILDDIR/licenses/$c ]; then
-            cp -R "$dir" $BUILDDIR/licenses/$c
-        fi
+        [ -d "$dir" ] && [ ! -e $BUILDDIR/licenses/$c ] || continue
+        for sdk in $ROCM/share/doc/$c $ROCM/lib/rocm_sysdeps/share/doc/$c; do
+            if [ -d $sdk ]; then
+                dir=$sdk
+                break
+            fi
+        done
+        cp -R "$dir" $BUILDDIR/licenses/$c
     done
 fi
 
