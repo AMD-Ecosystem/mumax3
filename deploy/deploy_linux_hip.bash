@@ -5,12 +5,18 @@
 # Python environment (rocm-sdk path --root), else /opt/rocm.
 # Example usage: ./deploy_linux_hip.bash /opt/rocm
 #                REGENERATE=1 ./deploy_linux_hip.bash
+#                ROCM_EXTRA_LICENSES=/path/to/licenses ./deploy_linux_hip.bash
 #
 # The archive bundles the ROCm user-space runtime mumax3 loads, so it needs only
 # the amdgpu kernel driver on the target machine. Device code of rocFFT and
 # rocRAND is bundled for every GPU architecture present in the ROCm root; with
 # the ROCm Python SDK, install all of them with
 #   pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "rocm[libraries,devel,device-all]==<version>"
+#
+# ROCM_EXTRA_LICENSES optionally names a directory with one folder of license
+# texts per bundled library that the ROCm root ships no license file for; each
+# folder is copied into the archive's licenses/ unless the ROCm root already
+# provides one of the same name.
 set -e
 
 ROCM=${1:-${ROCM_PATH:-$(rocm-sdk path --root 2>/dev/null || echo /opt/rocm)}}
@@ -87,5 +93,14 @@ for c in hip rocr amd_comgr hipfft rocfft hiprand rocrand rocprofiler-register r
     cp -r $ROCM/share/doc/$c $BUILDDIR/licenses/
 done
 cp $ROCM/share/doc/NOTICES.txt $BUILDDIR/licenses/
+if [ -n "$ROCM_EXTRA_LICENSES" ]; then
+    [ -d "$ROCM_EXTRA_LICENSES" ] || { echo "[ERROR] ROCM_EXTRA_LICENSES: $ROCM_EXTRA_LICENSES is not a directory"; exit 1; }
+    for dir in "$ROCM_EXTRA_LICENSES"/*/; do
+        c=$(basename "$dir")
+        if [ -d "$dir" ] && [ ! -e $BUILDDIR/licenses/$c ]; then
+            cp -R "$dir" $BUILDDIR/licenses/$c
+        fi
+    done
+fi
 
 (cd build && tar -czf ${MUMAX3UNAME}.tar.gz ${MUMAX3UNAME})
