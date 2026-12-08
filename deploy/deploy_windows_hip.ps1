@@ -145,7 +145,11 @@ foreach ($c in "hip", "rocr", "amd_comgr", "hipfft", "rocfft", "hiprand", "rocra
         Write-Host "Warning: no license files for $c in $ROCM/share/doc"
     }
 }
-Copy-Item "$ROCM/share/doc/NOTICES.txt" -Destination "${builddir}/licenses"
+if (Test-Path "$ROCM/share/doc/NOTICES.txt") {
+    Copy-Item "$ROCM/share/doc/NOTICES.txt" -Destination "${builddir}/licenses"
+} else {
+    Write-Host "Warning: no NOTICES.txt in $ROCM/share/doc"
+}
 
 # Finally, put everything in a single archive
 Compress-Archive -Path ${builddir}/* -DestinationPath "${builddir}.zip"
