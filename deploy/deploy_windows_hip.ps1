@@ -3,7 +3,8 @@
 
 param ( # Optional arguments. Example usage: ./deploy_windows_hip.ps1 -ROCM_PATH C:\rocm
     [String]$ROCM_PATH, # The ROCm root. Default: the ROCm Python SDK of the active Python environment (rocm-sdk path --root).
-    [switch]$REGENERATE # Recompile the kernel images with this ROCm instead of using the committed ones.
+    [switch]$REGENERATE, # Recompile the kernel images with this ROCm instead of using the committed ones.
+    [String]$ROCM_EXTRA_LICENSES = $env:ROCM_EXTRA_LICENSES # A directory with one folder of license texts per bundled library the ROCm root may ship none for (see the license files below). Default: the environment variable of the same name.
 )
 
 $ErrorActionPreference = "Stop"
@@ -149,6 +150,27 @@ if (Test-Path "$ROCM/share/doc/NOTICES.txt") {
     Copy-Item "$ROCM/share/doc/NOTICES.txt" -Destination "${builddir}/licenses"
 } else {
     Write-Host "Warning: no NOTICES.txt in $ROCM/share/doc"
+}
+# For each folder <name> in ROCM_EXTRA_LICENSES, licenses/<name> is a copy of
+# the ROCm root's share/doc/<name>, else of its lib/rocm_sysdeps/share/doc/<name>,
+# when one of them exists, and of the folder from ROCM_EXTRA_LICENSES otherwise.
+# A name licenses/ already holds is never overwritten.
+if ($ROCM_EXTRA_LICENSES) {
+    if (-not (Test-Path -LiteralPath $ROCM_EXTRA_LICENSES -PathType Container)) {
+        throw "ROCM_EXTRA_LICENSES: $ROCM_EXTRA_LICENSES is not a directory"
+    }
+    foreach ($dir in Get-ChildItem -LiteralPath $ROCM_EXTRA_LICENSES -Directory) {
+        $c = $dir.Name
+        if (Test-Path -LiteralPath "${builddir}/licenses/$c") { continue }
+        $src = $dir.FullName
+        foreach ($sdk in "$ROCM/share/doc/$c", "$ROCM/lib/rocm_sysdeps/share/doc/$c") {
+            if (Test-Path -LiteralPath $sdk -PathType Container) {
+                $src = $sdk
+                break
+            }
+        }
+        Copy-Item -LiteralPath $src -Destination "${builddir}/licenses/$c" -Recurse
+    }
 }
 
 # Finally, put everything in a single archive
